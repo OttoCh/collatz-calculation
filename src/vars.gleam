@@ -1,9 +1,5 @@
-import argv
 import gleam/erlang/process.{type Subject}
-import gleam/int
-import gleam/io
 import gleam/otp/actor
-import gleam/result
 
 // Lets create a pipeline of data processing.
 // I give a number
@@ -47,20 +43,7 @@ pub fn main() -> Nil {
   // }
 }
 
-pub fn collatz_calculation(n: Int) -> Int {
-  // io.println("n=" <> int.to_string(n))
-  case n {
-    1 -> 1
-    _ -> {
-      case n % 2 {
-        0 -> collatz_calculation(n / 2)
-        _ -> collatz_calculation(3 * n + 1)
-      }
-    }
-  }
-}
-
-pub fn collatz_calculation2(state: #(Int, List(Int))) -> #(Int, List(Int)) {
+pub fn collatz_calculation(state: #(Int, List(Int))) -> #(Int, List(Int)) {
   // io.println("n=" <> int.to_string(n))
   let #(n, current_all_n) = state
   let current_all_n = [n, ..current_all_n]
@@ -68,8 +51,8 @@ pub fn collatz_calculation2(state: #(Int, List(Int))) -> #(Int, List(Int)) {
     1 -> #(1, current_all_n)
     _ -> {
       case n % 2 {
-        0 -> collatz_calculation2(#(n / 2, current_all_n))
-        _ -> collatz_calculation2(#(3 * n + 1, current_all_n))
+        0 -> collatz_calculation(#(n / 2, current_all_n))
+        _ -> collatz_calculation(#(3 * n + 1, current_all_n))
       }
     }
   }
@@ -100,7 +83,7 @@ fn handle_collatz(
       echo previous_n
       // actor.continue memberi tanda bahwa benda ini itu SUDAH selesai memproses apapun yg sebelumnya diberikan, dan siap melanjutkan baca message berikutnya DENGAN state yang baru
       // artinya statenya bisa kita mulai yang baru untuk berikutnya
-      actor.continue(collatz_calculation2(#(previous_n, current_all_n)))
+      actor.continue(collatz_calculation(#(previous_n, current_all_n)))
     }
 
     GetResult(client) -> {
