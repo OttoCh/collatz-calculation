@@ -9,7 +9,7 @@ import gleam/otp/actor
 // repeat until it == 1
 
 pub fn main() -> Nil {
-  // Lets try to 5 thread to tackle any 0..n calculation and see if it all return to 1, returning its calculation as array
+  // Let's try to use 5 threads to tackle any 0..n calculation and see if all return to 1, returning its calculation as an array
   // Sample Collatz calculation here
   // case argv.load().arguments {
   //   [n] -> {
@@ -19,7 +19,7 @@ pub fn main() -> Nil {
   //   int.base_parse(n, 10)
   //   |> result.unwrap(1)
 
-  // Buat actor baru dengan suatu kondisi awal, dan dia harus panggil fungsi apa jika ada yang memberikan dia perintah
+  // Create a new actor with an initial state, and it must call a function if someone gives it a command
   let assert Ok(actor) =
     #(0, [])
     |> actor.new()
@@ -27,9 +27,9 @@ pub fn main() -> Nil {
     |> actor.start
   let subject = actor.data
 
-  // Kirim perintah agar Actor yang kita tuju ini memulai Calculate dengna argument 3
+  // Send a command so that the Actor we are targeting starts Calculate with argument 3
   process.send(subject, Calculate(3))
-  // ini Synchronized call, Meminta agar Actor yang kita tuju memberikan response dalam waktu 10ms
+  // This is a Synchronized call, requesting the Actor we are targeting to provide a response within 10ms
   let assert Ok(#(1, arr)) = process.call(subject, 10, GetResult)
   echo arr
 
@@ -59,41 +59,41 @@ pub fn collatz_calculation(state: #(Int, List(Int))) -> #(Int, List(Int)) {
 }
 
 pub type CollatzThread {
-  // Tipe tipe command yang bisa dipanggil oleh Actor, jangan taruh bahasa bisnis disini
-  // Gunakan ini hanya untuk trigger agar actor berjalan dan agar actor memberikan hasil yang sekarang dia pegang
-  // kita bisa menggunakan generic type disini dengan CollatzThread(element), tetapi kalau tidak ada keperluan jangan
+  // Types of commands that can be called by the Actor, do not put business logic here
+  // Use this only to trigger the actor to run and to get the current result it holds
+  // we can use generic type here with CollatzThread(element), but if there is no need, don't
   Calculate(Int)
   GetResult(result: Subject(Result(#(Int, List(Int)), Nil)))
   Shutdown
 }
 
 fn handle_collatz(
-  // Dalam fungsi ini, hanya boleh ada satu state saja, artinya kita perlu buat tuple atau buat type jika data yang kita pakai complex
-  // Apa yang kita declare sebagai argument disini akan jadi semacam global variable bagi 1 actor itu
+  // In this function, there should only be one state, meaning we need to make a tuple or a type if the data we use is complex
+  // What we declare as arguments here will become a kind of global variable for that one actor
   state: #(Int, List(Int)),
-  // Ini adalah tipe tipe "command" yang bisa dipanggil oleh actornya, 
+  // These are the types of "commands" that can be called by the actor,
   collatz_thread: CollatzThread,
-  // actor.Next ini hanya memberi tau, apa yang mesti dilakukan oleh actor ini jika dia sudah selesai jalan, ini akan berkaitan erat dengan actor.continue 
-  // argument dari actor.Next dan argument dari handle_collatz ini harus sama
+  // actor.Next only tells what should be done by this actor when it has finished running, this is closely related to actor.continue
+  // the arguments of actor.Next and the arguments of handle_collatz must be the same
 ) -> actor.Next(#(Int, List(Int)), CollatzThread) {
   let #(previous_n, current_all_n) = state
   case collatz_thread {
     Calculate(n) -> {
       let previous_n = n
       echo previous_n
-      // actor.continue memberi tanda bahwa benda ini itu SUDAH selesai memproses apapun yg sebelumnya diberikan, dan siap melanjutkan baca message berikutnya DENGAN state yang baru
-      // artinya statenya bisa kita mulai yang baru untuk berikutnya
+      // actor.continue indicates that this thing has FINISHED processing whatever was previously given, and is ready to continue reading the next message WITH the new state
+      // meaning the state can be started anew for the next one
       actor.continue(collatz_calculation(#(previous_n, current_all_n)))
     }
 
     GetResult(client) -> {
-      // process.send ini digunakan untuk membalas kepada yang call actor agar memberikan apapun yang kita perlu dari Actor ini
+      // process.send is used to reply to the caller so that the Actor provides whatever we need from this Actor
       process.send(client, Ok(#(previous_n, current_all_n)))
-      // Disini return 0 dan [] agar refresh statenya lagi, karena kalau tidak nanti array yang akan digunakan berikutnya akan ditumpuk oleh perhitungan baru
+      // Here return 0 and [] to refresh the state again, because if not, the array used next will be stacked by the new calculation
       actor.continue(#(0, []))
     }
 
-    // Tidak biasanya suatu Actor kita kill seperti ini, tetapi ini bisa saja dilakukan jika entah kenapa perlu
+    // It's not common to kill an Actor like this, but it can be done if for some reason it's needed
     Shutdown -> actor.stop()
   }
 }
